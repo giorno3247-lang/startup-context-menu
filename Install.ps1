@@ -25,6 +25,32 @@ if (Test-Path -LiteralPath $sourceUninstall) {
     Copy-Item -LiteralPath $sourceUninstall -Destination (Join-Path $installFolder 'Uninstall.ps1') -Force
 }
 
+# 既存のスタートアップフォルダを開くショートカットも置いておく。
+# explorer.exe に shell:startup を渡すだけなので、PC やユーザー名に依存しない。
+$openStartupShortcut = Join-Path $installFolder 'スタートアップフォルダを開く.lnk'
+$wshShell = New-Object -ComObject WScript.Shell
+try {
+    $shortcut = $wshShell.CreateShortcut($openStartupShortcut)
+    $shortcut.TargetPath = Join-Path $env:SystemRoot 'explorer.exe'
+    $shortcut.Arguments = 'shell:startup'
+    $shortcut.Description = 'スタートアップフォルダ（shell:startup）を開く'
+    $shortcut.IconLocation = "$env:SystemRoot\System32\shell32.dll,277"
+    $shortcut.Save()
+} finally {
+    [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($wshShell)
+}
+Write-Host "作成しました: $openStartupShortcut"
+
+# Install.ps1 のあるフォルダにも同じショートカットを置く（置き場所と違う場合のみ）。
+if ($PSScriptRoot -ne $installFolder) {
+    try {
+        Copy-Item -LiteralPath $openStartupShortcut -Destination (Join-Path $PSScriptRoot 'スタートアップフォルダを開く.lnk') -Force
+        Write-Host "作成しました: $(Join-Path $PSScriptRoot 'スタートアップフォルダを開く.lnk')"
+    } catch {
+        Write-Host "Install.ps1 のあるフォルダへショートカットを置けませんでした: $($_.Exception.Message)"
+    }
+}
+
 function Remove-AddToStartupEntries {
     # 旧版の不具合対策:
     # PowerShell の -Path では "*" がワイルドカードとして展開され、
